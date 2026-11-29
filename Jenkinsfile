@@ -11,12 +11,12 @@ pipeline {
         stage('Build') {
             steps {
                 sh 'chmod +x mvnw'
-                sh './mvnw -B -ntp -DskipTests compile'
+                sh './mvnw -B -ntp -Djavafx.platform=linux -DskipTests compile'
             }
         }
         stage('Unit tests') {
             steps {
-                sh './mvnw -B -ntp test'
+                sh './mvnw -B -ntp -Djavafx.platform=linux test'
             }
             post {
                 always { junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: true }
@@ -24,7 +24,7 @@ pipeline {
         }
         stage('Integration tests + coverage') {
             steps {
-                sh './mvnw -B -ntp verify'
+                sh './mvnw -B -ntp -Djavafx.platform=linux verify'
             }
             post {
                 always {
