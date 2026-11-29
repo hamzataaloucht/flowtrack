@@ -1,0 +1,18 @@
+# build
+target/
+out/
+*.class
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# local data
+*.db
+*.sqlite
