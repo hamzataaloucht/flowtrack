@@ -1,0 +1,2 @@
+# Migrations in the order they run. Add new files at the end, never edit a file that is already in main.
+V001__initial_schema.sql
