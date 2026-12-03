@@ -1,0 +1,193 @@
+package com.flowtrack.ui.board;
+
+import com.flowtrack.api.HistoryService;
+import com.flowtrack.api.Issue;
+import com.flowtrack.api.IssueService;
+import com.flowtrack.api.Project;
+import com.flowtrack.api.Session;
+import com.flowtrack.api.State;
+import com.flowtrack.api.TransitionCheck;
+import com.flowtrack.api.User;
+import com.flowtrack.api.UserService;
+import com.flowtrack.api.WorkflowEngine;
+import com.flowtrack.app.ScreenMediator;
+import com.flowtrack.issue.BoardController;
+import com.flowtrack.issue.BoardModel;
+import com.flowtrack.issue.ColumnHeader;
+import com.flowtrack.issue.IssueDetailsService;
+import com.flowtrack.ui.issue.IssueDetailsPane;
+import com.flowtrack.ui.issue.IssueFormDialog;
+import java.util.Set;
+import java.util.function.Consumer;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.input.DragEvent;
+import javafx.scene.input.TransferMode;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+
+/*
+ * The Kanban board (the View of MVC). BoardModel holds the columns, BoardController handles a drop,
+ * the view only draws. While a card is dragged over a column, the column turns green or red
+ * depending on what the workflow engine says.
+ */
+public final class BoardView extends BorderPane implements ScreenMediator.BoardPanel {
+
+    private static final String COLUMN = "-fx-background-color: #f5f7f8; -fx-background-radius: 6; -fx-padding: 8;";
+    private static final String COLUMN_OK = "-fx-background-color: #e8f5e9; -fx-background-radius: 6; -fx-padding: 8;";
+    private static final String COLUMN_REFUSED = "-fx-background-color: #ffebee; -fx-background-radius: 6; -fx-padding: 8;";
+
+    private final IssueService issues;
+    private final WorkflowEngine engine;
+    private final Session session;
+    private final UserService users;
+    private final BoardController controller;
+    private final IssueDetailsPane detailsPane;
+    private final HBox columns = new HBox(10);
+    private final Label totals = new Label();
+    private final Button newIssue = new Button("New issue");
+    private Consumer<String> onMessage = m -> { };
+    private Project project;
+    private BoardModel model;
+
+    public BoardView(IssueService issues, WorkflowEngine engine, Session session, UserService users,
+                     HistoryService history) {
+        this.issues = issues;
+        this.engine = engine;
+        this.session = session;
+        this.users = users;
+        this.controller = new BoardController(issues, session);
+        IssueDetailsService details = new IssueDetailsService(issues, history, engine,
+                id -> users.findById(id).map(User::displayName).orElse("?"));
+        this.detailsPane = new IssueDetailsPane(details, controller, session::currentUser, m -> onMessage.accept(m),
+                this::edit);
+
+        newIssue.setOnAction(e -> create());
+        newIssue.setDisable(true);
+        HBox top = new HBox(12, totals, newIssue);
+        top.setAlignment(Pos.CENTER_LEFT);
+        top.setPadding(new Insets(6, 8, 6, 8));
+
+        columns.setPadding(new Insets(8));
+        ScrollPane scroll = new ScrollPane(columns);
+        scroll.setFitToHeight(true);
+
+        setTop(top);
+        setCenter(scroll);
+        setRight(detailsPane);
+    }
+
+    public void setOnMessage(Consumer<String> onMessage) {
+        this.onMessage = onMessage;
+    }
+
+    @Override
+    public void showProject(Project newProject) {
+        clear();
+        project = newProject;
+        model = new BoardModel(engine, issues, project);
+        issues.addListener(model);
+        model.addListener(() -> Platform.runLater(this::redraw));
+        newIssue.setDisable(false);
+        redraw();
+    }
+
+    @Override
+    public void showOnly(Set<Long> issueIds) {
+        if (model != null) {
+            model.showOnly(issueIds);
+        }
+    }
+
+    @Override
+    public void clear() {
+        if (model != null) {
+            issues.removeListener(model);
+        }
+        model = null;
+        project = null;
+        newIssue.setDisable(true);
+        columns.getChildren().clear();
+        totals.setText("");
+        detailsPane.hide();
+    }
+
+    private void redraw() {
+        if (model == null) {
+            return;
+        }
+        columns.getChildren().clear();
+        for (BoardModel.Column c : model.columns()) {
+            columns.getChildren().add(column(c));
+        }
+        totals.setText(ColumnHeader.totals(model.columns()));
+        detailsPane.refresh();
+    }
+
+    private VBox column(BoardModel.Column c) {
+        Label header = new Label(ColumnHeader.of(c));
+        header.setStyle("-fx-font-weight: bold;");
+        VBox column = new VBox(8, header);
+        column.setPrefWidth(230);
+        column.setMinWidth(230);
+        column.setStyle(COLUMN);
+        VBox.setVgrow(column, Priority.ALWAYS);
+        for (Issue i : c.cards()) {
+            column.getChildren().add(new CardView(i, this::initials, issue -> detailsPane.show(issue.getId()), this::edit));
+        }
+        State state = c.state();
+        column.setOnDragOver(e -> {
+            if (dragged(e) != null) {
+                e.acceptTransferModes(TransferMode.MOVE);
+            }
+            e.consume();
+        });
+        column.setOnDragEntered(e -> {
+            CardView card = dragged(e);
+            if (card != null && card.issue().getStateId() != state.id()) {
+                TransitionCheck check = model.canDrop(card.issue(), state.id(), session.currentUser());
+                column.setStyle(check.allowed() ? COLUMN_OK : COLUMN_REFUSED);
+            }
+        });
+        column.setOnDragExited(e -> column.setStyle(COLUMN));
+        column.setOnDragDropped(e -> {
+            CardView card = dragged(e);
+            boolean moved = false;
+            if (card != null && card.issue().getStateId() != state.id()) {
+                BoardController.DropResult r = controller.drop(card.issue().getId(), state.id());
+                moved = r.moved();
+                onMessage.accept(moved ? card.issue().getKey() + " moved to " + state.name()
+                        : String.join(" · ", r.messages()));
+            }
+            e.setDropCompleted(moved);
+            e.consume();
+        });
+        return column;
+    }
+
+    private static CardView dragged(DragEvent e) {
+        return e.getGestureSource() instanceof CardView card && e.getDragboard().hasString() ? card : null;
+    }
+
+    private String initials(long userId) {
+        return users.findById(userId).map(User::initials).orElse("?");
+    }
+
+    private void create() {
+        if (project != null) {
+            IssueFormDialog.create(issues, project, session.currentUser(), users.findAll())
+                    .ifPresent(i -> onMessage.accept(i.getKey() + " created"));
+        }
+    }
+
+    private void edit(Issue issue) {
+        IssueFormDialog.edit(issues, issue, session.currentUser(), users.findAll())
+                .ifPresent(i -> onMessage.accept(i.getKey() + " saved"));
+    }
+}
