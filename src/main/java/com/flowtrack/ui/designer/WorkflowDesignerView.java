@@ -8,6 +8,7 @@ import com.flowtrack.api.Transition;
 import com.flowtrack.api.ValidationException;
 import com.flowtrack.api.WorkflowSummary;
 import com.flowtrack.workflow.Workflow;
+import com.flowtrack.workflow.WorkflowPlantUml;
 import com.flowtrack.workflow.WorkflowService;
 import com.flowtrack.workflow.designer.ArrowGeometry;
 import com.flowtrack.workflow.designer.Commands;
@@ -31,6 +32,8 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.ToolBar;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
@@ -99,7 +102,9 @@ public final class WorkflowDesignerView extends BorderPane {
         save.setOnAction(e -> save());
         Button copy = new Button("Copy workflow…");
         copy.setOnAction(e -> copy());
-        ToolBar tools = new ToolBar(addState, addTransition, rename, initial, remove, undo, redo, save, copy);
+        Button plantUml = new Button("Copy as PlantUML");
+        plantUml.setOnAction(e -> copyPlantUml());
+        ToolBar tools = new ToolBar(addState, addTransition, rename, initial, remove, undo, redo, save, copy, plantUml);
 
         transitions.setPrefHeight(140);
         transitions.setCellFactory(l -> new ListCell<>() {
@@ -304,6 +309,16 @@ public final class WorkflowDesignerView extends BorderPane {
                 error("Cannot copy the workflow", ex.getMessage());
             }
         });
+    }
+
+    private void copyPlantUml() {
+        if (designer == null) {
+            return;
+        }
+        ClipboardContent content = new ClipboardContent();
+        content.putString(WorkflowPlantUml.of(designer.workflow()));
+        Clipboard.getSystemClipboard().setContent(content);
+        info.setText("PlantUML of " + designer.workflow().getName() + " copied: paste it in plantuml.com or the report");
     }
 
     private void withSelected(java.util.function.LongConsumer action) {
