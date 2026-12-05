@@ -1,0 +1,70 @@
+@startuml issue
+' Amine: projects, issues, history and the Kanban board
+title FlowTrack – issues and board (issue, ui.board, ui.issue)
+
+package api {
+  class Issue <<Prototype>> {
+    +builder() : Builder
+    +copy() : Issue
+  }
+  class "Issue.Builder" as Builder <<Builder>>
+  interface IssueService
+  interface IssueChangeListener <<Observer>>
+}
+
+package issue {
+  class IssueServiceImpl
+  class IssueValidator
+  abstract class IssueCheck <<Chain of Responsibility>>
+  class TitleCheck
+  class DescriptionCheck
+  class StoryPointsCheck
+  class LabelsCheck
+  class BoardModel <<MVC: model>>
+  class BoardController <<MVC: controller>> {
+    +drop(issueId, stateId) : DropResult
+  }
+  class IssueFormModel
+  class IssueDetailsService
+  class ColumnHeader
+  class IssueCsvExporter
+  package card {
+    interface CardContent
+    class BasicCard
+    abstract class CardDecorator <<Decorator>>
+    class Badges
+  }
+}
+
+package ui {
+  class BoardView <<MVC: view>>
+  class CardView
+  class IssueFormDialog
+  class IssueDetailsPane
+}
+
+Issue +-- Builder
+IssueServiceImpl ..|> IssueService
+IssueServiceImpl --> IssueValidator
+IssueValidator --> IssueCheck : first link
+IssueCheck --> IssueCheck : next
+TitleCheck --|> IssueCheck
+DescriptionCheck --|> IssueCheck
+StoryPointsCheck --|> IssueCheck
+LabelsCheck --|> IssueCheck
+IssueServiceImpl --> "*" IssueChangeListener : notifies
+BoardModel ..|> IssueChangeListener
+BoardController --> IssueService
+BasicCard ..|> CardContent
+CardDecorator ..|> CardContent
+CardDecorator o-- CardContent : wraps
+Badges --> CardDecorator : builds
+BoardView --> BoardModel
+BoardView --> BoardController
+BoardView --> CardView
+BoardView --> IssueDetailsPane
+BoardView --> IssueCsvExporter
+CardView --> Badges
+IssueFormDialog --> IssueFormModel
+IssueDetailsPane --> IssueDetailsService
+@enduml
