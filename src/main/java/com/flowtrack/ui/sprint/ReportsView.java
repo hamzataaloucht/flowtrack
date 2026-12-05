@@ -5,6 +5,7 @@ import com.flowtrack.api.Project;
 import com.flowtrack.api.Sprint;
 import com.flowtrack.api.SprintService;
 import com.flowtrack.report.BurndownReport;
+import com.flowtrack.report.LeadTimeReport;
 import com.flowtrack.report.SprintProgressReport;
 import com.flowtrack.report.VelocityReport;
 import java.time.Clock;
@@ -30,6 +31,8 @@ public final class ReportsView extends VBox {
     private final VelocityReport velocity;
     private final SprintProgressReport progress;
     private final BurndownReport burndown;
+    private final LeadTimeReport leadTime;
+    private final Label leadTimes = new Label();
     private final BarChart<String, Number> velocityChart = new BarChart<>(new CategoryAxis(), new NumberAxis());
     private final LineChart<String, Number> burndownChart = new LineChart<>(new CategoryAxis(), new NumberAxis());
     private final Label average = new Label();
@@ -40,6 +43,7 @@ public final class ReportsView extends VBox {
         this.velocity = new VelocityReport(sprints, issues);
         this.progress = new SprintProgressReport(sprints, issues);
         this.burndown = new BurndownReport(sprints, issues, clock);
+        this.leadTime = new LeadTimeReport(issues);
 
         velocityChart.setTitle("Velocity");
         velocityChart.setAnimated(false);
@@ -53,7 +57,7 @@ public final class ReportsView extends VBox {
         HBox.setHgrow(burndownChart, Priority.ALWAYS);
         setSpacing(8);
         setPadding(new Insets(8));
-        getChildren().addAll(charts, average, new Label("Sprints in progress"), progressList);
+        getChildren().addAll(charts, average, leadTimes, new Label("Sprints in progress"), progressList);
     }
 
     public void showProject(Project project) {
@@ -61,6 +65,7 @@ public final class ReportsView extends VBox {
         burndownChart.getData().clear();
         progressList.getItems().clear();
         average.setText("");
+        leadTimes.setText("");
         if (project == null) {
             return;
         }
@@ -78,6 +83,12 @@ public final class ReportsView extends VBox {
         velocityChart.getData().add(completed);
         average.setText(rows.isEmpty() ? "No closed sprint yet"
                 : String.format("Average velocity: %.1f points per sprint", VelocityReport.averageVelocity(rows)));
+
+        List<LeadTimeReport.Row> lead = leadTime.generate(project.id());
+        leadTimes.setText(lead.isEmpty() ? "Lead time: no resolved issue yet"
+                : String.format("Lead time: %.1f days on average", leadTime.overallAverage(project.id()))
+                + lead.stream().map(r -> String.format("  ·  %s %.1f d (%d)", r.type().label(), r.averageDays(), r.resolved()))
+                        .reduce("", String::concat));
 
         progressList.setItems(FXCollections.observableArrayList(progress.generate(project.id()).stream()
                 .map(r -> r.sprint() + " · " + r.donePoints() + " / " + r.totalPoints() + " pts done ("
