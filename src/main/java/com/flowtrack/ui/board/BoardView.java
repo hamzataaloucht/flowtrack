@@ -14,9 +14,14 @@ import com.flowtrack.app.ScreenMediator;
 import com.flowtrack.issue.BoardController;
 import com.flowtrack.issue.BoardModel;
 import com.flowtrack.issue.ColumnHeader;
+import com.flowtrack.issue.IssueCsvExporter;
 import com.flowtrack.issue.IssueDetailsService;
 import com.flowtrack.ui.issue.IssueDetailsPane;
 import com.flowtrack.ui.issue.IssueFormDialog;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Set;
 import java.util.function.Consumer;
 import javafx.application.Platform;
@@ -31,6 +36,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 
 /*
  * The Kanban board (the View of MVC). BoardModel holds the columns, BoardController handles a drop,
@@ -52,6 +58,8 @@ public final class BoardView extends BorderPane implements ScreenMediator.BoardP
     private final HBox columns = new HBox(10);
     private final Label totals = new Label();
     private final Button newIssue = new Button("New issue");
+    private final Button export = new Button("Export CSV…");
+    private final IssueCsvExporter exporter;
     private Consumer<String> onMessage = m -> { };
     private Project project;
     private BoardModel model;
@@ -67,10 +75,13 @@ public final class BoardView extends BorderPane implements ScreenMediator.BoardP
                 id -> users.findById(id).map(User::displayName).orElse("?"));
         this.detailsPane = new IssueDetailsPane(details, controller, session::currentUser, m -> onMessage.accept(m),
                 this::edit);
+        this.exporter = new IssueCsvExporter(engine, id -> users.findById(id).map(User::displayName).orElse("?"));
 
         newIssue.setOnAction(e -> create());
         newIssue.setDisable(true);
-        HBox top = new HBox(12, totals, newIssue);
+        export.setOnAction(e -> exportCsv());
+        export.setDisable(true);
+        HBox top = new HBox(12, totals, newIssue, export);
         top.setAlignment(Pos.CENTER_LEFT);
         top.setPadding(new Insets(6, 8, 6, 8));
 
@@ -95,6 +106,7 @@ public final class BoardView extends BorderPane implements ScreenMediator.BoardP
         issues.addListener(model);
         model.addListener(() -> Platform.runLater(this::redraw));
         newIssue.setDisable(false);
+        export.setDisable(false);
         redraw();
     }
 
@@ -113,6 +125,7 @@ public final class BoardView extends BorderPane implements ScreenMediator.BoardP
         model = null;
         project = null;
         newIssue.setDisable(true);
+        export.setDisable(true);
         columns.getChildren().clear();
         totals.setText("");
         detailsPane.hide();
@@ -189,5 +202,25 @@ public final class BoardView extends BorderPane implements ScreenMediator.BoardP
     private void edit(Issue issue) {
         IssueFormDialog.edit(issues, issue, session.currentUser(), users.findAll())
                 .ifPresent(i -> onMessage.accept(i.getKey() + " saved"));
+    }
+
+    private void exportCsv() {
+        if (project == null) {
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Export the issues of " + project.key());
+        chooser.setInitialFileName(project.key() + "-issues.csv");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV file", "*.csv"));
+        File file = chooser.showSaveDialog(getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        try {
+            Files.writeString(file.toPath(), exporter.export(issues.findByProject(project.id())), StandardCharsets.UTF_8);
+            onMessage.accept("Exported to " + file.getName());
+        } catch (IOException e) {
+            onMessage.accept("Could not write " + file.getName() + ": " + e.getMessage());
+        }
     }
 }
