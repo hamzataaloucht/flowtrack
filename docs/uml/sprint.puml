@@ -1,0 +1,71 @@
+@startuml sprint
+' Yahya: database, users, sprints and reports
+title FlowTrack – database, users, sprints and reports (db, user, sprint, report, ui.sprint)
+
+package db {
+  class Database {
+    +inTransaction(SqlFunction)
+    +withConnection(SqlFunction)
+  }
+  class MigrationRunner
+  class SqlScriptSplitter <<Iterator>>
+  class Jdbc
+}
+
+package user {
+  class UserServiceImpl
+  class PasswordHasher <<Adapter>>
+  class AppSession
+  class BootstrapService
+}
+
+package sprint {
+  class SprintServiceImpl
+  class SprintValidator
+  interface SprintState <<State>>
+  class PlannedState
+  class ActiveState
+  class ClosedState
+  class SprintPlanningModel
+  interface SprintRepository
+  class JdbcSprintRepository
+}
+
+package report {
+  abstract class SprintReport<R> <<Template Method>> {
+    +generate(projectId) : List<R>
+    #includes(Sprint) : boolean
+    #row(Sprint, List<Issue>) : R
+  }
+  class VelocityReport
+  class SprintProgressReport
+  class BurndownReport
+  class LeadTimeReport
+}
+
+package ui.sprint {
+  class SprintPlanningView
+  class ReportsView
+}
+
+MigrationRunner --> Database
+MigrationRunner --> SqlScriptSplitter : one statement at a time
+UserServiceImpl --> PasswordHasher
+UserServiceImpl --> Database
+BootstrapService --> PasswordHasher
+SprintServiceImpl --> SprintRepository
+JdbcSprintRepository ..|> SprintRepository
+SprintServiceImpl --> SprintValidator
+SprintServiceImpl --> SprintState : start / close
+PlannedState ..|> SprintState
+ActiveState ..|> SprintState
+ClosedState ..|> SprintState
+SprintPlanningModel --> SprintServiceImpl
+VelocityReport --|> SprintReport
+SprintProgressReport --|> SprintReport
+SprintPlanningView --> SprintPlanningModel
+ReportsView --> VelocityReport
+ReportsView --> SprintProgressReport
+ReportsView --> BurndownReport
+ReportsView --> LeadTimeReport
+@enduml
