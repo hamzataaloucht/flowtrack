@@ -1,0 +1,74 @@
+@startuml workflow
+' Houssam: workflow engine, guard rules, reviews and the designer
+title FlowTrack – workflows (workflow, workflow.designer, ui.designer)
+
+package workflow {
+  class Workflow {
+    +states() / transitions()
+    +copy() : Workflow
+  }
+  interface WorkflowRepository
+  class JdbcWorkflowRepository
+  class CachingWorkflowRepository <<Proxy>>
+  class DefaultWorkflowEngine
+  interface GuardRule <<Strategy>> {
+    +evaluate(GuardContext) : GuardResult
+    +describe() : String
+  }
+  class RequiredFieldGuard
+  class RequiredRoleGuard
+  class AssigneeOnlyGuard
+  class ApprovedReviewGuard
+  class GuardRuleFactory
+  interface WorkflowFactory <<Factory Method>>
+  abstract class BuiltInWorkflowFactory
+  class ScrumWorkflowFactory
+  class BugTrackingWorkflowFactory
+  class WorkflowService
+  class WorkflowValidator
+  class ReviewService
+  class WorkflowPlantUml
+  package designer {
+    class WorkflowDesigner {
+      +run(DesignerCommand)
+      +undo() / redo()
+    }
+    interface DesignerCommand <<Command>>
+    class Commands
+    class WorkflowMemento <<Memento>>
+    class DesignerLayout
+    class ArrowGeometry
+  }
+}
+
+package ui.designer {
+  class WorkflowDesignerView
+  class StateBox
+}
+
+JdbcWorkflowRepository ..|> WorkflowRepository
+CachingWorkflowRepository ..|> WorkflowRepository
+CachingWorkflowRepository --> JdbcWorkflowRepository : real subject
+DefaultWorkflowEngine --> WorkflowRepository
+DefaultWorkflowEngine --> GuardRule : evaluates
+RequiredFieldGuard ..|> GuardRule
+RequiredRoleGuard ..|> GuardRule
+AssigneeOnlyGuard ..|> GuardRule
+ApprovedReviewGuard ..|> GuardRule
+GuardRuleFactory --> GuardRule : creates
+BuiltInWorkflowFactory ..|> WorkflowFactory
+ScrumWorkflowFactory --|> BuiltInWorkflowFactory
+BugTrackingWorkflowFactory --|> BuiltInWorkflowFactory
+WorkflowService --> WorkflowRepository
+WorkflowService --> WorkflowValidator
+WorkflowService --> WorkflowFactory : installDefaults
+WorkflowDesigner --> DesignerCommand : runs
+WorkflowDesigner --> "*" WorkflowMemento : undo / redo stacks
+Commands --> DesignerCommand : creates
+WorkflowDesignerView --> WorkflowDesigner
+WorkflowDesignerView --> WorkflowService
+WorkflowDesignerView --> DesignerLayout
+WorkflowDesignerView --> ArrowGeometry
+WorkflowDesignerView --> StateBox
+WorkflowDesignerView --> WorkflowPlantUml
+@enduml
