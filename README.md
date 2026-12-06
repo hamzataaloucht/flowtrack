@@ -5,33 +5,95 @@ Projects have issues (bugs, stories, tasks) that move across a Kanban board. Eac
 follows a workflow you can design yourself: which columns exist, which moves are allowed,
 and which rules a move must pass (for example "a bug can only be closed after a review").
 
-Other things it does:
+Version 1.0.0.
 
-- searches with a small query language, e.g. `type = bug AND priority >= high AND assignee = me`, and saved filters
-- sprints with a capacity, a burndown chart, cycle time and lead time
-- a history of every change, and roles (reporter, developer, reviewer, admin)
+## What it does
 
-Everything is stored in a local SQLite file.
+- **Kanban board**: drag a card to another column. While you drag, the column turns green or red
+  depending on the workflow rules; a refused move shows every reason ("Field 'Assignee' must be filled").
+- **Issues**: create and edit with live validation, a side panel with details, "Move to" buttons and the
+  full history of changes, export of the board to CSV.
+- **Workflow designer**: add, rename, move and delete states, add transitions and their rules,
+  undo / redo everything, save, copy a workflow, copy it as a PlantUML diagram.
+  Two workflows come built in: *Scrum* (with a code review before Done) and *Bug tracking*.
+- **Search** with a small query language, checked while you type, and saved filters you can share:
+  ```
+  type = bug AND priority >= high AND assignee = me
+  sprint = current AND NOT label = ui
+  text ~ "login" ORDER BY priority DESC
+  ```
+- **Sprints**: plan from the backlog with a capacity, start and close (unfinished issues go back to the backlog).
+- **Reports**: velocity, progress of the active sprint, burndown, lead time.
+- **Users and roles**: reporter, developer, reviewer, admin. Passwords are hashed (PBKDF2).
 
-## Team
-
-| Part | Who |
-|---|---|
-| Workflow engine, guard rules, reviews, workflow designer | Houssam |
-| Projects, issues, history, comments, attachments, Kanban board | Amine |
-| Query language, search, saved filters, app shell, Jenkins | Hamza |
-| Database and migrations, users and roles, sprints, reports | Yahya |
+Everything is stored in a local SQLite file: `~/.flowtrack/flowtrack.db`.
 
 ## Getting started
 
 You need JDK 17. Maven comes with the project (`./mvnw`).
 
 ```bash
-./mvnw verify        # compile, run all tests, coverage report
+./mvnw verify        # compile, unit tests, acceptance tests, coverage check
 ./mvnw javafx:run    # start the app
 ```
 
-The coverage report is in `target/site/jacoco/index.html`.
+The first start creates the account **admin / admin1234** (change the password afterwards) and a small
+demo project, so the board is not empty.
+
+## Design
+
+The code follows SOLID: every part depends on the interfaces of `api/`, and all the real classes are
+created in one place, `AppContext` (composition root), so tests can build the same graph on an
+in-memory database. Screens contain no logic: each one has a model class that is unit tested
+(`LoginModel`, `BoardModel` / `BoardController`, `IssueFormModel`, `WorkflowDesigner`, `SprintPlanningModel`).
+
+| Pattern | Where |
+|---|---|
+| Builder, Prototype | `Issue.builder()`, `Issue.copy()`, `Workflow.copy()` |
+| Observer | `IssueChangeListener`: the board refreshes when an issue changes |
+| Chain of Responsibility | `IssueCheck`: the validation rules of an issue |
+| Decorator | `CardDecorator` / `Badges`: the badges of a card |
+| MVC | `BoardModel`, `BoardController`, `BoardView` |
+| Strategy | `GuardRule`: the rules of a transition |
+| Factory Method | `WorkflowFactory`: the built-in workflows |
+| Proxy | `CachingWorkflowRepository` in front of the database |
+| Command + Memento | `DesignerCommand`, `WorkflowMemento`: undo / redo in the designer |
+| Interpreter + Composite | `query/ast`: the syntax tree of a query |
+| Visitor | `ExprVisitor`, `SqlTranslator`: from the tree to SQL |
+| Facade | `QueryCompiler` |
+| Mediator | `ScreenMediator`: the panels of the main window |
+| Composite | `ProjectViews`: the tabs that follow the selected project |
+| Template Method | `SprintReport`: velocity and progress reports |
+| State | `SprintState`: planned, active, closed |
+| Iterator | `SqlScriptSplitter`: the statements of a migration |
+| Adapter | `PasswordHasher` around `javax.crypto` |
+
+UML class diagrams (PlantUML) are in [docs/uml](docs/uml): `app.puml`, `issue.puml`, `workflow.puml`, `sprint.puml`.
+
+## Tests
+
+- `*Test`: unit tests (JUnit 5), written before the code (TDD).
+- `*IT`: acceptance scenarios on the real services and a real SQLite database in memory,
+  e.g. a bug going from To Do to Done with a review, a whole sprint, a custom workflow.
+- JaCoCo: the build fails under **80 %** of the lines covered. The JavaFX screens (`ui/`) and the
+  start-up class are excluded, which is why their logic lives in the tested model classes.
+
+The report is in `target/site/jacoco/index.html`.
+
+## Continuous integration
+
+Jenkins builds every pull request (`Jenkinsfile`): compile, unit tests, `verify` with the acceptance
+tests and the coverage gate. GitHub only allows a merge into `main` when Jenkins is green and a
+teammate approved the pull request.
+
+## Team
+
+| Part | Who |
+|---|---|
+| Workflow engine, guard rules, reviews, workflow designer | Houssam |
+| Projects, issues, history, Kanban board, issue form | Amine |
+| Query language, search, saved filters, app shell, Jenkins | Hamza |
+| Database and migrations, users and roles, sprints, reports | Yahya |
 
 ## Layout
 
@@ -43,8 +105,10 @@ src/main/java/com/flowtrack/
   issue/      projects, issues, board
   query/      query language and search
   user/  sprint/  report/
-  app/        start-up and main window
-src/test/java/...   same packages, *Test = unit tests, *IT = tests with a real database
+  app/        start-up, AppContext, main window logic
+  ui/         JavaFX screens
+src/test/java/...   same packages
+docs/uml/           class diagrams
 ```
 
 ## How we work
