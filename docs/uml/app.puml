@@ -1,0 +1,89 @@
+@startuml app
+' Hamza: application shell, search and saved filters
+title FlowTrack – application shell (app, query, ui)
+
+package app {
+  class MainApp <<JavaFX Application>>
+  class AppContext <<composition root>> {
+    +open(Path) : AppContext
+    +inMemory(Clock) : AppContext
+    +firstStart() : boolean
+    +issues() / projects() / users() / sprints() ...
+  }
+  class LoginModel {
+    +login(String, char[]) : Optional<String>
+    +logout()
+  }
+  class DemoData {
+    +createIfEmpty(User) : boolean
+  }
+  class ScreenMediator <<Mediator>> {
+    +loggedIn(User, List<Project>)
+    +projectSelected(Project)
+    +searchFinished(List<Issue>)
+    +searchCleared()
+    +loggedOut()
+  }
+  interface "ScreenMediator.BoardPanel" as BoardPanel
+  interface "ScreenMediator.ProjectList" as ProjectList
+  interface "ScreenMediator.SearchPanel" as SearchPanel
+  interface "ScreenMediator.StatusBar" as StatusBar
+  class ProjectViews <<Composite>> {
+    +following(Consumer<Project>) : BoardPanel
+  }
+}
+
+package query {
+  class Lexer
+  class Parser
+  class QueryCompiler <<Facade>>
+  interface Expr <<Interpreter + Composite>>
+  class AndExpr
+  class OrExpr
+  class NotExpr
+  class ComparisonExpr
+  interface ExprVisitor <<Visitor>>
+  class SqlTranslator
+  class SearchServiceImpl
+  class SavedFilterService
+}
+
+package ui {
+  class MainWindow
+  class LoginView
+  class SearchBar
+  class ProjectListView
+  class StatusBarView
+}
+
+MainApp --> AppContext : creates
+MainApp --> LoginView
+MainApp --> MainWindow
+LoginView --> LoginModel
+MainWindow --> ScreenMediator
+ScreenMediator --> ProjectList
+ScreenMediator --> BoardPanel
+ScreenMediator --> SearchPanel
+ScreenMediator --> StatusBar
+ProjectViews ..|> BoardPanel
+ProjectViews o-- "*" BoardPanel
+SearchBar ..|> SearchPanel
+ProjectListView ..|> ProjectList
+StatusBarView ..|> StatusBar
+SearchBar --> SearchServiceImpl
+SearchBar --> SavedFilterService
+SearchServiceImpl --> QueryCompiler
+QueryCompiler --> Lexer
+QueryCompiler --> Parser
+QueryCompiler --> SqlTranslator
+Parser --> Expr : builds the tree
+AndExpr ..|> Expr
+OrExpr ..|> Expr
+NotExpr ..|> Expr
+ComparisonExpr ..|> Expr
+AndExpr o-- "2" Expr
+OrExpr o-- "2" Expr
+NotExpr o-- Expr
+SqlTranslator ..|> ExprVisitor
+Expr ..> ExprVisitor : accept
+@enduml
