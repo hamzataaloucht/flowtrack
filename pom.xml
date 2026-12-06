@@ -1,3 +1,4 @@
+
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -6,7 +7,7 @@
 
     <groupId>com.flowtrack</groupId>
     <artifactId>flowtrack</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>FlowTrack</name>
     <description>Issue tracker with a Kanban board and custom workflows</description>
 
@@ -17,8 +18,8 @@
         <sqlite.version>3.46.1.0</sqlite.version>
         <junit.version>5.11.3</junit.version>
         <mockito.version>5.14.2</mockito.version>
-        <!-- raised to 0.80 once the code is there -->
-        <coverage.minimum>0.00</coverage.minimum>
+        <!-- the build fails under 80 % of the lines covered (ui/ and the JavaFX start-up are excluded) -->
+        <coverage.minimum>0.80</coverage.minimum>
         <argLine></argLine>
     </properties>
 
