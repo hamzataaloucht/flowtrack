@@ -1,0 +1,53 @@
+@startuml use-cases
+title FlowTrack – use cases
+left to right direction
+skinparam packageStyle rectangle
+
+actor Reporter
+actor Developer
+actor Reviewer
+actor Admin
+Developer --|> Reporter
+Reviewer --|> Reporter
+Admin --|> Developer
+Admin --|> Reviewer
+
+rectangle FlowTrack {
+  usecase "Log in / log out" as UC1
+  usecase "Create an issue" as UC2
+  usecase "Edit an issue\n(a Reporter: only his own)" as UC3
+  usecase "Move a card on the board" as UC4
+  usecase "Check the workflow rules" as UC4b
+  usecase "Search with a query" as UC5
+  usecase "Save / share a filter" as UC6
+  usecase "See the history of an issue" as UC7
+  usecase "Comment an issue" as UC15
+  usecase "See my open issues (Home)" as UC16
+  usecase "Export the board to CSV" as UC8
+  usecase "Approve or reject a review" as UC9
+  usecase "Plan, start and close a sprint" as UC10
+  usecase "See velocity, burndown, lead time" as UC11
+  usecase "Design a workflow" as UC12
+  usecase "Create a project" as UC13
+  usecase "Manage users and roles" as UC14
+}
+
+Reporter --> UC1
+Reporter --> UC2
+Reporter --> UC3
+Reporter --> UC4
+Reporter --> UC5
+Reporter --> UC6
+Reporter --> UC7
+Reporter --> UC15
+Reporter --> UC16
+Reporter --> UC11
+Developer --> UC8
+Developer --> UC10
+Reviewer --> UC9
+Admin --> UC12
+Admin --> UC13
+Admin --> UC14
+UC4 ..> UC4b : <<include>>
+UC6 ..> UC5 : <<extend>>
+@enduml
