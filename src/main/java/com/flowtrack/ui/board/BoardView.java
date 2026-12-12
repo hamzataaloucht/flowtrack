@@ -14,6 +14,7 @@ import com.flowtrack.app.ScreenMediator;
 import com.flowtrack.issue.BoardController;
 import com.flowtrack.issue.BoardModel;
 import com.flowtrack.issue.ColumnHeader;
+import com.flowtrack.issue.CommentService;
 import com.flowtrack.issue.IssueCsvExporter;
 import com.flowtrack.issue.IssueDetailsService;
 import com.flowtrack.ui.issue.IssueDetailsPane;
@@ -92,6 +93,11 @@ public final class BoardView extends BorderPane implements ScreenMediator.BoardP
         setTop(top);
         setCenter(scroll);
         setRight(detailsPane);
+    }
+
+    // Turns on the comments in the details panel.
+    public void enableComments(CommentService comments) {
+        detailsPane.enableComments(comments, id -> users.findById(id).map(User::displayName).orElse("?"));
     }
 
     public void setOnMessage(Consumer<String> onMessage) {
