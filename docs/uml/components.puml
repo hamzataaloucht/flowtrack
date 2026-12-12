@@ -1,0 +1,41 @@
+@startuml components
+title FlowTrack – parts and dependencies
+skinparam componentStyle rectangle
+
+component "ui\nJavaFX screens" as ui
+component "app\nAppContext, MainApp,\nScreenMediator, LoginModel" as app
+component "api\ninterfaces + records\n(the shared contract)" as api
+component "issue\n(Amine)" as issue
+component "workflow\n(Houssam)" as workflow
+component "query\n(Hamza)" as query
+component "sprint + report\n(Yahya)" as sprint
+component "user\n(Yahya)" as user
+component "db\n(Yahya)" as db
+database "SQLite file\nuser home/.flowtrack/flowtrack.db" as sqlite
+
+ui --> app
+ui --> api
+app --> issue
+app --> workflow
+app --> query
+app --> sprint
+app --> user
+issue --> api
+workflow --> api
+query --> api
+sprint --> api
+user --> api
+issue --> db
+workflow --> db
+query --> db
+sprint --> db
+user --> db
+db --> sqlite
+
+note right of api
+  The parts only know each other
+  through api/ (dependency inversion).
+  AppContext is the only place that
+  creates the real services.
+end note
+@enduml
