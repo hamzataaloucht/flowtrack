@@ -1,0 +1,30 @@
+@startuml seq-close-sprint
+title Closing a sprint
+actor "Team lead" as Lead
+participant SprintPlanningView
+participant SprintPlanningModel
+participant SprintServiceImpl
+participant "SprintState.of(ACTIVE)" as State <<State>>
+participant IssueServiceImpl
+database SQLite
+
+Lead -> SprintPlanningView : Close sprint
+SprintPlanningView -> SprintPlanningModel : close(sprintId)
+SprintPlanningModel -> SprintServiceImpl : close(sprintId, user)
+SprintServiceImpl -> SprintServiceImpl : Permissions.require(PLAN_SPRINT)
+SprintServiceImpl -> State : close(sprint)
+State --> SprintServiceImpl : sprint with status CLOSED
+SprintServiceImpl -> SQLite : save the sprint
+loop every issue of the sprint
+  alt not resolved
+    SprintServiceImpl -> IssueServiceImpl : assignToSprint(issue, null)
+  end
+end
+SprintServiceImpl --> SprintPlanningModel : closed sprint
+SprintPlanningModel --> SprintPlanningView : empty = no error
+SprintPlanningView -> SprintPlanningView : refresh backlog and sprints
+note over State
+  PlannedState.close() and ClosedState.close()
+  throw: only an active sprint can be closed
+end note
+@enduml
