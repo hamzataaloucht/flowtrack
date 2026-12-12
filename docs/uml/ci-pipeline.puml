@@ -1,0 +1,33 @@
+@startuml ci-pipeline
+title FlowTrack – how a change reaches main
+|Developer|
+start
+:Create a branch from main;
+repeat
+  :Write the test (RED);
+  :Write the code (GREEN);
+  :Commit;
+repeat while (more steps today?) is (yes)
+:./mvnw verify on the laptop;
+:Push the branch, open a pull request;
+|Jenkins (Docker)|
+:Checkout PR merged with main;
+:Build: ./mvnw compile;
+:Unit tests (surefire);
+:Acceptance tests (failsafe) + JaCoCo;
+if (coverage >= 80 % and all green?) then (yes)
+  :Status pr-merge = success;
+else (no)
+  :Status pr-merge = failure;
+  |Developer|
+  :Fix and push again;
+  stop
+endif
+|Teammate|
+:Review the diff;
+:Approve;
+|GitHub|
+:Branch protection: 1 approval + Jenkins green;
+:Merge into main, delete the branch;
+stop
+@enduml

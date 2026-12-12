@@ -1,0 +1,34 @@
+@startuml seq-login
+title Logging in
+actor User
+participant LoginView
+participant LoginModel
+participant UserServiceImpl
+participant PasswordHasher
+database SQLite
+participant AppSession
+participant MainApp
+
+User -> LoginView : types username + password, Log in
+LoginView -> LoginModel : login(username, password)
+alt form locked (5 failures)
+  LoginModel --> LoginView : "Too many attempts. Try again in N s"
+else fields empty
+  LoginModel --> LoginView : "Enter your username" / "Enter your password"
+else
+  LoginModel -> UserServiceImpl : authenticate(username, password)
+  UserServiceImpl -> SQLite : find user, read password hash
+  UserServiceImpl -> PasswordHasher : verify(password, hash)
+  PasswordHasher --> UserServiceImpl : true / false
+  UserServiceImpl --> LoginModel : Optional<User>
+  alt wrong password
+    LoginModel --> LoginView : "Wrong username or password"
+  else right password
+    LoginModel -> AppSession : login(user)
+    LoginModel --> LoginView : empty (no error)
+    LoginView -> MainApp : onSuccess.run()
+    MainApp -> MainApp : demo project if empty,\nshow MainWindow
+  end
+end
+note over LoginModel : the password char[] is always wiped
+@enduml

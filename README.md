@@ -11,9 +11,11 @@ Version 1.0.0.
 
 - **Kanban board**: drag a card to another column. While you drag, the column turns green or red
   depending on the workflow rules; a refused move shows every reason ("Field 'Assignee' must be filled").
-- **Issues**: create and edit with live validation, a side panel with details, "Move to" buttons and the
-  full history of changes, export of the board to CSV.
+- **Issues**: create and edit with live validation, a side panel with details, "Move to" buttons, comments,
+  the full history of changes, export of the board to CSV.
+- **Home tab**: my open issues over every project (most urgent first), urgent issues nobody took, sprints in progress.
 - **Workflow designer**: add, rename, move and delete states, add transitions and their rules,
+  edit the rules of a transition with check boxes, warnings for columns nobody can reach or leave,
   undo / redo everything, save, copy a workflow, copy it as a PlantUML diagram.
   Two workflows come built in: *Scrum* (with a code review before Done) and *Bug tracking*.
 - **Search** with a small query language, checked while you type, and saved filters you can share:
@@ -24,7 +26,9 @@ Version 1.0.0.
   ```
 - **Sprints**: plan from the backlog with a capacity, start and close (unfinished issues go back to the backlog).
 - **Reports**: velocity, progress of the active sprint, burndown, lead time.
-- **Users and roles**: reporter, developer, reviewer, admin. Passwords are hashed (PBKDF2).
+- **Users and roles**: reporter, developer, reviewer, admin; an admin screen to create accounts, change roles and
+  deactivate accounts; everyone can change his password. Passwords are hashed (PBKDF2).
+- **Projects**: an admin creates a project with its key and workflow from the "New project" dialog.
 
 Everything is stored in a local SQLite file: `~/.flowtrack/flowtrack.db`.
 
@@ -68,7 +72,16 @@ in-memory database. Screens contain no logic: each one has a model class that is
 | Iterator | `SqlScriptSplitter`: the statements of a migration |
 | Adapter | `PasswordHasher` around `javax.crypto` |
 
-UML class diagrams (PlantUML) are in [docs/uml](docs/uml): `app.puml`, `issue.puml`, `workflow.puml`, `sprint.puml`.
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md): use cases, parts and dependencies, SOLID, database, CI.
+- One page per part: [search and app shell](docs/parts/search-and-app.md),
+  [issues and board](docs/parts/issues-and-board.md), [workflows](docs/parts/workflows.md),
+  [database, sprints and reports](docs/parts/sprints-reports-database.md).
+- Every diagram: PlantUML source in [docs/uml](docs/uml), rendered SVG in [docs/img](docs/img)
+  (class, use case, sequence, activity, state and database diagrams).
+
+![Parts and dependencies](docs/img/components.svg)
 
 ## Tests
 

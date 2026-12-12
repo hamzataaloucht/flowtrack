@@ -1,0 +1,32 @@
+@startuml seq-search
+title Searching "type = bug AND assignee = me"
+actor User
+participant SearchBar
+participant ScreenMediator
+participant SearchServiceImpl
+participant QueryCompiler <<Facade>>
+participant Lexer
+participant Parser
+participant SqlTranslator <<Visitor>>
+database SQLite
+participant BoardView
+
+User -> SearchBar : types the query
+SearchBar -> SearchServiceImpl : validate(text) at every key
+SearchServiceImpl --> SearchBar : error + position, or nothing
+User -> SearchBar : Enter
+SearchBar -> SearchServiceImpl : search(text, project, user)
+SearchServiceImpl -> QueryCompiler : compile(text, context)
+QueryCompiler -> Lexer : tokens
+QueryCompiler -> Parser : parse(tokens)
+Parser --> QueryCompiler : syntax tree (Interpreter + Composite)
+QueryCompiler -> SqlTranslator : tree.accept(visitor)
+SqlTranslator --> QueryCompiler : SQL with ? parameters
+QueryCompiler --> SearchServiceImpl : SqlQuery
+SearchServiceImpl -> SQLite : prepared statement
+SQLite --> SearchServiceImpl : issue ids
+SearchServiceImpl --> SearchBar : List<Issue>
+SearchBar -> ScreenMediator : searchFinished(issues)
+ScreenMediator -> BoardView : showOnly(ids)
+ScreenMediator -> ScreenMediator : status "2 issues found"
+@enduml
