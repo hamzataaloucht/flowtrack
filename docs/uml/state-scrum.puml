@@ -1,0 +1,15 @@
+@startuml state-scrum
+title Scrum
+state "To Do" as n1
+state "In Progress" as n2
+state "In Review" as n3
+state "Done" as n4
+[*] --> n1
+n1 --> n2 : Start\n[Assignee must be filled]
+n2 --> n1 : Stop
+n2 --> n3 : Submit for review\n[Story points must be filled]
+n3 --> n2 : Request changes\n[Only a Reviewer]
+n3 --> n4 : Approve\n[Only a Reviewer; Needs 1 approved review]
+n4 --> n1 : Reopen
+n4 --> [*]
+@enduml

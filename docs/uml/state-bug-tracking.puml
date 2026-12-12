@@ -1,0 +1,19 @@
+@startuml state-bug-tracking
+title Bug tracking
+state "Open" as n1
+state "Confirmed" as n2
+state "In Progress" as n3
+state "In Review" as n4
+state "Closed" as n5
+state "Won't fix" as n6
+[*] --> n1
+n1 --> n2 : Confirm\n[Description must be filled]
+n1 --> n6 : Reject\n[Only a Reviewer]
+n2 --> n3 : Start\n[Assignee must be filled; Only the assignee]
+n3 --> n4 : Submit for review\n[Only the assignee]
+n4 --> n3 : Request changes\n[Only a Reviewer]
+n4 --> n5 : Close\n[Needs 1 approved review]
+n5 --> n1 : Reopen
+n5 --> [*]
+n6 --> [*]
+@enduml
