@@ -1,0 +1,28 @@
+@startuml activity-create-issue
+title Creating an issue (form, Builder, Chain of Responsibility, Observer)
+start
+:User clicks "New issue";
+:IssueFormDialog opens an empty IssueFormModel;
+repeat
+  :User types in a field;
+  :IssueFormModel.errors() runs again;
+  :Errors shown in red, OK disabled while there are errors;
+repeat while (errors?) is (yes)
+->no;
+:OK: IssueFormModel.toRequest(project);
+:IssueServiceImpl.create(request, user);
+if (user may create issues?) then (no)
+  :PermissionDeniedException;
+  stop
+endif
+:IssueValidator: TitleCheck -> DescriptionCheck\n-> StoryPointsCheck -> LabelsCheck;
+if (all checks pass?) then (no)
+  :ValidationException with every error;
+  stop
+endif
+:Issue.builder()...build()\nkey FT-n, initial state of the workflow;
+:Insert issue + "created" history line (one transaction);
+:Notify the listeners (BoardModel);
+:Card appears in the first column;
+stop
+@enduml
