@@ -1,0 +1,25 @@
+@startuml seq-designer-undo
+title Workflow designer: a command, undo and save (Command + Memento)
+actor Admin
+participant WorkflowDesignerView
+participant WorkflowDesigner
+participant "Commands.addState(...)" as Cmd <<DesignerCommand>>
+participant WorkflowMemento <<Memento>>
+participant WorkflowService
+participant CachingWorkflowRepository <<Proxy>>
+
+Admin -> WorkflowDesignerView : Add state "QA"
+WorkflowDesignerView -> WorkflowDesigner : run(Commands.addState(...))
+WorkflowDesigner -> WorkflowMemento : snapshot of the workflow (undo stack)
+WorkflowDesigner -> Cmd : execute(workflow)
+WorkflowDesignerView -> WorkflowDesignerView : redraw boxes and arrows
+Admin -> WorkflowDesignerView : Undo
+WorkflowDesignerView -> WorkflowDesigner : undo()
+WorkflowDesigner -> WorkflowMemento : restore the last snapshot (redo stack gets the current one)
+Admin -> WorkflowDesignerView : Redo, then Save
+WorkflowDesignerView -> WorkflowService : save(workflow, admin)
+WorkflowService -> WorkflowService : WorkflowValidator + "state still has N issues"
+WorkflowService -> CachingWorkflowRepository : save (cache entry replaced)
+WorkflowService --> WorkflowDesignerView : saved workflow
+WorkflowDesignerView -> WorkflowDesigner : saved(workflow): not dirty any more
+@enduml

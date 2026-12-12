@@ -1,0 +1,29 @@
+@startuml seq-move-guards
+title The workflow engine checking a move (Strategy)
+participant IssueServiceImpl
+participant DefaultWorkflowEngine
+participant CachingWorkflowRepository <<Proxy>>
+participant JdbcWorkflowRepository
+participant ReviewRepository
+participant "RequiredRoleGuard" as G1 <<GuardRule>>
+participant "ApprovedReviewGuard" as G2 <<GuardRule>>
+
+IssueServiceImpl -> DefaultWorkflowEngine : check(issue, "Done", user)
+DefaultWorkflowEngine -> CachingWorkflowRepository : workflow of the current state
+alt first time
+  CachingWorkflowRepository -> JdbcWorkflowRepository : findById
+  JdbcWorkflowRepository --> CachingWorkflowRepository : Workflow (kept in cache)
+end
+CachingWorkflowRepository --> DefaultWorkflowEngine : Workflow
+DefaultWorkflowEngine -> DefaultWorkflowEngine : same state? transition In Review -> Done exists?
+DefaultWorkflowEngine -> ReviewRepository : reviews of the issue
+DefaultWorkflowEngine -> G1 : evaluate(context)
+G1 --> DefaultWorkflowEngine : refused "Only a Reviewer can do this (you are Developer)"
+DefaultWorkflowEngine -> G2 : evaluate(context)
+G2 --> DefaultWorkflowEngine : refused "Needs 1 approved review (has 0)"
+note right of DefaultWorkflowEngine
+  every guard runs, the user
+  sees all the reasons at once
+end note
+DefaultWorkflowEngine --> IssueServiceImpl : TransitionCheck.refused(2 reasons)
+@enduml

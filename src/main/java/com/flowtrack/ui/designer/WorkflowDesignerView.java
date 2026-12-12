@@ -8,6 +8,7 @@ import com.flowtrack.api.Transition;
 import com.flowtrack.api.ValidationException;
 import com.flowtrack.api.WorkflowSummary;
 import com.flowtrack.workflow.Workflow;
+import com.flowtrack.workflow.WorkflowLint;
 import com.flowtrack.workflow.WorkflowPlantUml;
 import com.flowtrack.workflow.WorkflowService;
 import com.flowtrack.workflow.designer.ArrowGeometry;
@@ -54,6 +55,7 @@ public final class WorkflowDesignerView extends BorderPane {
     private final ListView<Transition> transitions = new ListView<>();
     private final Pane canvas = new Pane();
     private final Label info = new Label();
+    private final Label warnings = new Label();
     private final Button undo = new Button("Undo");
     private final Button redo = new Button("Redo");
     private final Button save = new Button("Save");
@@ -121,7 +123,18 @@ public final class WorkflowDesignerView extends BorderPane {
                 run(Commands.removeTransition(t.id()));
             }
         });
-        VBox bottom = new VBox(6, new Label("Transitions"), transitions, removeTransition, info);
+        Button editRules = new Button("Edit rules…");
+        editRules.setOnAction(e -> {
+            Transition t = transitions.getSelectionModel().getSelectedItem();
+            if (t != null) {
+                TransitionRulesDialog.edit(t.name(), designer.workflow().guardsOf(t.id()))
+                        .ifPresent(guards -> run(Commands.setGuards(t.id(), guards)));
+            }
+        });
+        warnings.setStyle("-fx-text-fill: #e65100;");
+        warnings.setWrapText(true);
+        VBox bottom = new VBox(6, new Label("Transitions"), transitions,
+                new javafx.scene.layout.HBox(8, editRules, removeTransition), info, warnings);
         bottom.setPadding(new Insets(6));
 
         canvas.setStyle("-fx-background-color: white;");
@@ -226,6 +239,8 @@ public final class WorkflowDesignerView extends BorderPane {
         redo.setText(designer.canRedo() ? "Redo " + designer.redoLabel() : "Redo");
         save.setDisable(!designer.isDirty());
         info.setText(w.getName() + (designer.isDirty() ? " – not saved" : ""));
+        List<String> problems = WorkflowLint.warnings(w);
+        warnings.setText(problems.isEmpty() ? "" : "⚠ " + String.join("\n⚠ ", problems));
     }
 
     private String describe(Transition t) {
