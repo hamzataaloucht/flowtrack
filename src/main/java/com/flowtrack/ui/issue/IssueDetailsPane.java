@@ -1,19 +1,25 @@
 package com.flowtrack.ui.issue;
 
+import com.flowtrack.api.Comment;
 import com.flowtrack.api.FlowTrackException;
 import com.flowtrack.api.Issue;
 import com.flowtrack.api.Transition;
 import com.flowtrack.api.User;
 import com.flowtrack.issue.BoardController;
+import com.flowtrack.issue.CommentService;
 import com.flowtrack.issue.IssueDetails;
 import com.flowtrack.issue.IssueDetailsService;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.function.Consumer;
+import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TextArea;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 
@@ -30,7 +36,14 @@ public final class IssueDetailsPane extends VBox {
     private final Label description = new Label();
     private final FlowPane moves = new FlowPane(6, 6);
     private final ListView<String> history = new ListView<>();
+    private final ListView<String> commentList = new ListView<>();
+    private final TextArea newComment = new TextArea();
+    private final VBox commentBox = new VBox(6);
+    private CommentService comments;
+    private LongFunction<String> names = id -> "user #" + id;
     private Long shown;
+
+    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("d MMM HH:mm").withZone(ZoneId.systemDefault());
 
     public IssueDetailsPane(IssueDetailsService details, BoardController controller, Supplier<User> viewer,
                             Consumer<String> onMessage, Consumer<Issue> onEdit) {
@@ -46,8 +59,52 @@ public final class IssueDetailsPane extends VBox {
         setSpacing(8);
         setPadding(new Insets(10));
         setPrefWidth(300);
-        getChildren().addAll(title, fields, description, new Label("Move to"), moves, new Label("History"), history);
+        newComment.setPromptText("Write a comment…");
+        newComment.setPrefRowCount(3);
+        newComment.setWrapText(true);
+        commentList.setPrefHeight(160);
+        Button post = new Button("Comment");
+        post.setOnAction(e -> postComment());
+        commentBox.getChildren().addAll(new Label("Comments"), commentList, newComment, post);
+        commentBox.setVisible(false);
+        commentBox.setManaged(false);
+        getChildren().addAll(title, fields, description, new Label("Move to"), moves, commentBox, new Label("History"),
+                history);
         setVisible(false);
+    }
+
+    // Comments are shown once the service is given (AppContext has it since Day 7).
+    public void enableComments(CommentService service, LongFunction<String> userNames) {
+        this.comments = service;
+        this.names = userNames;
+        commentBox.setVisible(true);
+        commentBox.setManaged(true);
+    }
+
+    private void postComment() {
+        if (comments == null || shown == null) {
+            return;
+        }
+        try {
+            comments.add(shown, newComment.getText(), viewer.get());
+            newComment.clear();
+            show(shown);
+        } catch (FlowTrackException e) {
+            onMessage.accept(e.getMessage());
+        }
+    }
+
+    private void showComments(long issueId) {
+        if (comments == null) {
+            return;
+        }
+        commentList.setItems(FXCollections.observableArrayList(comments.commentsOf(issueId).stream()
+                .map(this::line).toList()));
+    }
+
+    private String line(Comment c) {
+        return names.apply(c.authorId()) + ", " + WHEN.format(c.createdAt()) + (c.isEdited() ? " (edited)" : "")
+                + "\n" + c.body();
     }
 
     public void show(long issueId) {
@@ -81,6 +138,7 @@ public final class IssueDetailsPane extends VBox {
         edit.setOnAction(e -> onEdit.accept(i));
         moves.getChildren().add(edit);
         history.setItems(FXCollections.observableArrayList(d.history()));
+        showComments(issueId);
         setVisible(true);
     }
 
