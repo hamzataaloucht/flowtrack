@@ -1,0 +1,35 @@
+@startuml seq-drag-drop
+title Dragging a card to another column (MVC + Observer)
+actor User
+participant CardView
+participant "BoardView\n(view)" as BoardView
+participant "BoardModel\n(model)" as BoardModel
+participant "BoardController\n(controller)" as BoardController
+participant IssueServiceImpl
+participant DefaultWorkflowEngine
+database SQLite
+
+User -> CardView : starts dragging
+CardView -> CardView : put the issue id in the Dragboard
+User -> BoardView : enters the "In Progress" column
+BoardView -> BoardModel : canDrop(issue, state, user)
+BoardModel -> DefaultWorkflowEngine : check(issue, state, user)
+DefaultWorkflowEngine --> BoardView : allowed / refused
+BoardView -> BoardView : column green or red
+User -> BoardView : drops the card
+BoardView -> BoardController : drop(issueId, stateId)
+BoardController -> IssueServiceImpl : moveTo(issueId, stateId, user)
+IssueServiceImpl -> DefaultWorkflowEngine : check(...)
+alt refused
+  DefaultWorkflowEngine --> IssueServiceImpl : refused + every reason
+  IssueServiceImpl --> BoardController : TransitionRefusedException
+  BoardController --> BoardView : DropResult.refused(reasons)
+  BoardView -> User : reasons in the status bar
+else allowed
+  IssueServiceImpl -> IssueServiceImpl : after = before.copy() (Prototype)\nset state, resolvedAt
+  IssueServiceImpl -> SQLite : update issue + history line (one transaction)
+  IssueServiceImpl -> BoardModel : onIssueChanged(issue) (Observer)
+  BoardModel -> BoardView : listener: redraw
+  BoardController --> BoardView : DropResult.ok()
+end
+@enduml
