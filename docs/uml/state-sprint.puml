@@ -1,0 +1,10 @@
+@startuml state-sprint
+title Life of a sprint (State pattern: PlannedState, ActiveState, ClosedState)
+[*] --> Planned : create(name, dates, capacity)
+Planned : can edit, add and remove issues
+Planned --> Active : start()\n[no other active sprint]\ncommitted points saved
+Active : issues move on the board
+Active --> Closed : close()\nunfinished issues go back to the backlog
+Closed : read only, used by the velocity report
+Closed --> [*]
+@enduml

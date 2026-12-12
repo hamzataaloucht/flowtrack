@@ -1,0 +1,115 @@
+@startuml er-database
+title FlowTrack – database (SQLite, migration V001)
+hide circle
+skinparam linetype ortho
+
+entity users {
+  *id
+  --
+  username (unique)
+  display_name
+  password_hash
+  active
+}
+entity user_roles {
+  *user_id
+  *role
+}
+entity workflows {
+  *id
+  --
+  name (unique)
+  initial_state_id
+  is_default
+}
+entity states {
+  *id
+  --
+  workflow_id
+  name, category
+  position, x, y
+}
+entity transitions {
+  *id
+  --
+  workflow_id
+  from_state_id
+  to_state_id
+  name
+}
+entity transition_guards {
+  *id
+  --
+  transition_id
+  guard_type, parameter
+}
+entity projects {
+  *id
+  --
+  project_key (unique)
+  name
+  workflow_id
+  lead_id
+  next_issue_number
+}
+entity sprints {
+  *id
+  --
+  project_id
+  name, goal
+  start_date, end_date
+  capacity / committed points
+  status
+}
+entity issues {
+  *id
+  --
+  issue_key (unique)
+  project_id, state_id
+  reporter_id, assignee_id
+  sprint_id
+  type, title, priority
+  story_points
+  created / updated / resolved_at
+}
+entity issue_labels {
+  *issue_id
+  *label
+}
+entity issue_history {
+  *id
+  --
+  issue_id, user_id
+  field, old_value, new_value
+  changed_at
+}
+entity reviews {
+  *id
+  --
+  issue_id, reviewer_id
+  decision, comment
+}
+entity saved_filters {
+  *id
+  --
+  owner_id, project_id
+  name, query_text, shared
+}
+
+users ||--o{ user_roles
+workflows ||--|{ states
+workflows ||--o{ transitions
+transitions ||--o{ transition_guards
+states ||--o{ transitions
+workflows ||--o{ projects
+users ||--o{ projects : lead
+projects ||--o{ sprints
+projects ||--o{ issues
+states ||--o{ issues
+sprints |o--o{ issues
+users ||--o{ issues : reporter / assignee
+issues ||--o{ issue_labels
+issues ||--o{ issue_history
+issues ||--o{ reviews
+users ||--o{ saved_filters
+@enduml
