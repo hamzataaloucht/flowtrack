@@ -22,7 +22,7 @@ public final class LoginView extends VBox {
     public LoginView(LoginModel model, Runnable onSuccess) {
         Label title = new Label(AppInfo.NAME);
         title.setStyle("-fx-font-size: 28px; -fx-font-weight: bold;");
-        Label version = new Label("version " + AppInfo.VERSION);
+        Label version = new Label(AppInfo.about());
         version.setStyle("-fx-text-fill: #78909c;");
 
         username.setPromptText("username");
