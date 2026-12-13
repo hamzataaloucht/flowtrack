@@ -17,6 +17,8 @@ import com.flowtrack.issue.ColumnHeader;
 import com.flowtrack.issue.CommentService;
 import com.flowtrack.issue.IssueCsvExporter;
 import com.flowtrack.issue.IssueDetailsService;
+import com.flowtrack.issue.ReviewModel;
+import com.flowtrack.workflow.ReviewService;
 import com.flowtrack.ui.issue.IssueDetailsPane;
 import com.flowtrack.ui.issue.IssueFormDialog;
 import java.io.File;
@@ -28,7 +30,10 @@ import java.util.function.Consumer;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import com.flowtrack.api.Transition;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.DragEvent;
@@ -100,6 +105,11 @@ public final class BoardView extends BorderPane implements ScreenMediator.BoardP
         detailsPane.enableComments(comments, id -> users.findById(id).map(User::displayName).orElse("?"));
     }
 
+    // Turns on the Approve / Request changes buttons in the details panel.
+    public void enableReviews(ReviewService reviews) {
+        detailsPane.enableReviews(new ReviewModel(reviews));
+    }
+
     public void setOnMessage(Consumer<String> onMessage) {
         this.onMessage = onMessage;
     }
@@ -158,7 +168,12 @@ public final class BoardView extends BorderPane implements ScreenMediator.BoardP
         column.setStyle(COLUMN);
         VBox.setVgrow(column, Priority.ALWAYS);
         for (Issue i : c.cards()) {
-            column.getChildren().add(new CardView(i, this::initials, issue -> detailsPane.show(issue.getId()), this::edit));
+            CardView card = new CardView(i, this::initials, issue -> detailsPane.show(issue.getId()), this::edit);
+            card.setOnContextMenuRequested(e -> {
+                moveMenu(i).show(card, e.getScreenX(), e.getScreenY());
+                e.consume();
+            });
+            column.getChildren().add(card);
         }
         State state = c.state();
         column.setOnDragOver(e -> {
@@ -184,10 +199,33 @@ public final class BoardView extends BorderPane implements ScreenMediator.BoardP
                 onMessage.accept(moved ? card.issue().getKey() + " moved to " + state.name()
                         : String.join(" · ", r.messages()));
             }
+            if (card == null) {
+                onMessage.accept("The drop was not received: right-click the card and choose Move to");
+            }
             e.setDropCompleted(moved);
             e.consume();
         });
         return column;
+    }
+
+    // Right-click on a card: the moves the workflow offers to this user (works even where drag and drop does not).
+    private ContextMenu moveMenu(Issue issue) {
+        ContextMenu menu = new ContextMenu();
+        for (Transition t : engine.availableTransitions(issue, session.currentUser())) {
+            MenuItem item = new MenuItem("Move to " + engine.state(t.toStateId()).name() + " (" + t.name() + ")");
+            item.setOnAction(e -> {
+                BoardController.DropResult r = controller.drop(issue.getId(), t.toStateId());
+                onMessage.accept(r.moved() ? issue.getKey() + " moved to " + engine.state(t.toStateId()).name()
+                        : String.join(" · ", r.messages()));
+            });
+            menu.getItems().add(item);
+        }
+        if (menu.getItems().isEmpty()) {
+            MenuItem none = new MenuItem("No move allowed from here");
+            none.setDisable(true);
+            menu.getItems().add(none);
+        }
+        return menu;
     }
 
     private static CardView dragged(DragEvent e) {
