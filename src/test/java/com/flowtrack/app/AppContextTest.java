@@ -110,4 +110,15 @@ class AppContextTest {
         assertEquals(CLOCK, ctx.clock());
         assertTrue(ctx.database().url().startsWith("jdbc:sqlite:"));
     }
+
+    @Test
+    void comments_areWired() {
+        User admin = admin();
+        Project ft = ctx.projects().create("FlowTrack", "FT", "", ctx.workflows().defaultWorkflowId(), admin);
+        Issue bug = ctx.issues().create(new NewIssueRequest(ft.id(), IssueType.BUG, "Crash", "", Priority.HIGH, null,
+                null, null, Set.of()), admin);
+        ctx.comments().add(bug.getId(), "Looking at it", admin);
+        assertEquals(List.of("Looking at it"),
+                ctx.comments().commentsOf(bug.getId()).stream().map(com.flowtrack.api.Comment::body).toList());
+    }
 }
