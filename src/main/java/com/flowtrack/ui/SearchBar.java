@@ -35,6 +35,8 @@ public final class SearchBar extends HBox implements ScreenMediator.SearchPanel 
     private Consumer<List<Issue>> onResults = r -> { };
     private Runnable onClear = () -> { };
     private Consumer<String> onError = m -> { };
+    private Consumer<String> onInfo = m -> { };
+    private boolean errorShown;
 
     public SearchBar(SearchService search, SavedFilterService filters, Session session) {
         this.search = search;
@@ -91,8 +93,17 @@ public final class SearchBar extends HBox implements ScreenMediator.SearchPanel 
         this.onClear = onClear;
     }
 
+    public void setOnInfo(Consumer<String> onInfo) {
+        this.onInfo = onInfo;
+    }
+
     public void setOnError(Consumer<String> onError) {
         this.onError = onError;
+    }
+
+    private void showError(String message) {
+        errorShown = true;
+        onError.accept(message);
     }
 
     private void validate(String text) {
@@ -101,6 +112,11 @@ public final class SearchBar extends HBox implements ScreenMediator.SearchPanel 
         }
         Optional<QueryError> problem = search.validate(text, project.id(), session.currentUser());
         error.setText(problem.map(p -> p.message() + " (at " + p.position() + ")").orElse(""));
+        // the query is fine again: the old error of the status bar is not true any more
+        if (problem.isEmpty() && errorShown) {
+            errorShown = false;
+            onInfo.accept("");
+        }
     }
 
     private void run() {
@@ -114,7 +130,7 @@ public final class SearchBar extends HBox implements ScreenMediator.SearchPanel 
         try {
             onResults.accept(search.search(query.getText(), project.id(), session.currentUser()));
         } catch (QuerySyntaxException ex) {
-            onError.accept(ex.getMessage());
+            showError(ex.getMessage());
         }
     }
 
@@ -129,8 +145,10 @@ public final class SearchBar extends HBox implements ScreenMediator.SearchPanel 
             try {
                 filters.save(name, query.getText(), project.id(), false, session.currentUser());
                 reloadFilters();
+                errorShown = false;
+                onInfo.accept("Filter '" + name.trim() + "' saved");
             } catch (RuntimeException ex) {
-                onError.accept(ex.getMessage());
+                showError(ex.getMessage());
             }
         });
     }

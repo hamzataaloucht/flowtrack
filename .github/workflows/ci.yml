@@ -1,0 +1,38 @@
+# Continuous integration: every push to main and every pull request is built and tested on GitHub,
+# so the result does not depend on a laptop being on. Same command as Jenkins and as on our machines.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build and test (Java 17)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Unit tests, acceptance tests, coverage gate (80 %)
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp verify
+
+      - name: Keep the test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-and-coverage-reports
+          path: |
+            target/site/jacoco
+            target/surefire-reports
+            target/failsafe-reports
+          if-no-files-found: ignore

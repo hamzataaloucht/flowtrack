@@ -7,7 +7,10 @@ import com.flowtrack.ui.LoginView;
 import com.flowtrack.ui.MainWindow;
 import java.nio.file.Path;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.stage.Stage;
 
 // Opens the database in ~/.flowtrack, shows the login screen, then the main window.
@@ -19,8 +22,18 @@ public class MainApp extends Application {
     @Override
     public void start(Stage primaryStage) {
         stage = primaryStage;
-        ctx = AppContext.open(Path.of(System.getProperty("user.home"), ".flowtrack", "flowtrack.db"));
-        ctx.firstStart();
+        try {
+            ctx = AppContext.open(Path.of(System.getProperty("user.home"), ".flowtrack", "flowtrack.db"));
+            ctx.firstStart();
+        } catch (RuntimeException e) {
+            // e.g. a database made by an older version: say it clearly instead of crashing
+            Alert alert = new Alert(Alert.AlertType.ERROR, e.getMessage(), ButtonType.OK);
+            alert.setTitle(AppInfo.NAME);
+            alert.setHeaderText("FlowTrack cannot open its database");
+            alert.showAndWait();
+            Platform.exit();
+            return;
+        }
         showLogin();
         stage.show();
     }
