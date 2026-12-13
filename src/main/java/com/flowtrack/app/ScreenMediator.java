@@ -79,6 +79,11 @@ public final class ScreenMediator {
         status.show(message);
     }
 
+    // A normal message (e.g. "Filter saved"); an empty text clears an old error.
+    public void info(String message) {
+        status.show(message == null ? "" : message);
+    }
+
     public void loggedOut() {
         current = null;
         board.clear();

@@ -57,4 +57,12 @@ class ScreenMediatorTest {
         assertEquals(List.of("board clear", "search clear", "projects 0", "status Logged out"), calls);
         assertNull(mediator.currentProject());
     }
+
+    @Test
+    void info_replacesAnOldError() {
+        mediator.error("The query is not valid");
+        mediator.info("Filter 'Urgent' saved");
+        mediator.info(null);
+        assertEquals(List.of("status The query is not valid", "status Filter 'Urgent' saved", "status "), calls);
+    }
 }
