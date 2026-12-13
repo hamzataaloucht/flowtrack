@@ -235,8 +235,8 @@ public final class WorkflowDesignerView extends BorderPane {
         transitions.setItems(FXCollections.observableArrayList(w.transitions()));
         undo.setDisable(!designer.canUndo());
         redo.setDisable(!designer.canRedo());
-        undo.setText(designer.canUndo() ? "Undo " + designer.undoLabel() : "Undo");
-        redo.setText(designer.canRedo() ? "Redo " + designer.redoLabel() : "Redo");
+        undo.setText(designer.undoLabel());
+        redo.setText(designer.redoLabel());
         save.setDisable(!designer.isDirty());
         info.setText(w.getName() + (designer.isDirty() ? " – not saved" : ""));
         List<String> problems = WorkflowLint.warnings(w);
