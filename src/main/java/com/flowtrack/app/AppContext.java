@@ -4,9 +4,11 @@ import com.flowtrack.api.Project;
 import com.flowtrack.api.User;
 import com.flowtrack.db.Database;
 import com.flowtrack.db.MigrationRunner;
+import com.flowtrack.issue.CommentService;
 import com.flowtrack.issue.HistoryServiceImpl;
 import com.flowtrack.issue.IssueServiceImpl;
 import com.flowtrack.issue.IssueValidator;
+import com.flowtrack.issue.JdbcCommentRepository;
 import com.flowtrack.issue.JdbcHistoryRepository;
 import com.flowtrack.issue.JdbcIssueRepository;
 import com.flowtrack.issue.JdbcProjectRepository;
@@ -58,6 +60,7 @@ public final class AppContext implements AutoCloseable {
     private final SearchServiceImpl search;
     private final SavedFilterService filters;
     private final SprintServiceImpl sprints;
+    private final CommentService comments;
 
     private AppContext(Database db, PasswordHasher hasher, Clock clock) {
         this.db = db;
@@ -82,6 +85,7 @@ public final class AppContext implements AutoCloseable {
         search = new SearchServiceImpl(db, issues, new QueryCompiler(), clock);
         filters = new SavedFilterService(db, new JdbcSavedFilterRepository(), new QueryCompiler(), clock);
         sprints = new SprintServiceImpl(db, new JdbcSprintRepository(), issues, new SprintValidator(), clock);
+        comments = new CommentService(db, new JdbcCommentRepository(), issues, clock);
     }
 
     // The real application: one SQLite file, e.g. ~/.flowtrack/flowtrack.db
@@ -173,6 +177,10 @@ public final class AppContext implements AutoCloseable {
 
     public SprintServiceImpl sprints() {
         return sprints;
+    }
+
+    public CommentService comments() {
+        return comments;
     }
 
     public VelocityReport velocityReport() {
