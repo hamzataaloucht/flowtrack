@@ -41,6 +41,7 @@ public final class MainWindow extends BorderPane {
 
         BoardView board = new BoardView(ctx.issues(), ctx.workflowEngine(), ctx.session(), ctx.users(), ctx.history());
         board.enableComments(ctx.comments());
+        board.enableReviews(ctx.reviews());
         IssueListPanel list = new IssueListPanel(ctx.issues(), ctx.workflowEngine());
         SprintPlanningView sprints = new SprintPlanningView(new SprintPlanningModel(ctx.sprints(), ctx.issues(),
                 ctx.session()));
@@ -53,6 +54,7 @@ public final class MainWindow extends BorderPane {
         search.setOnResults(mediator::searchFinished);
         search.setOnClear(mediator::searchCleared);
         search.setOnError(mediator::error);
+        search.setOnInfo(mediator::info);
         board.setOnMessage(mediator::error);
 
         TabPane tabs = new TabPane();
