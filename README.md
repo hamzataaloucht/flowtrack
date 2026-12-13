@@ -1,5 +1,7 @@
 # FlowTrack
 
+[![CI](https://github.com/hamzataaloucht/flowtrack/actions/workflows/ci.yml/badge.svg)](https://github.com/hamzataaloucht/flowtrack/actions/workflows/ci.yml)
+
 A desktop issue tracker in the spirit of Jira or Trello, built with Java 17 and JavaFX.
 Projects have issues (bugs, stories, tasks) that move across a Kanban board. Each project
 follows a workflow you can design yourself: which columns exist, which moves are allowed,
@@ -43,6 +45,36 @@ You need JDK 17. Maven comes with the project (`./mvnw`).
 
 The first start creates the account **admin / admin1234** (change the password afterwards) and a small
 demo project, so the board is not empty.
+
+**Without building it:** download the file for your system from the
+[latest release](https://github.com/hamzataaloucht/flowtrack/releases/latest):
+
+| File | How to start it |
+|---|---|
+| `FlowTrack-1.0.0.dmg` (macOS app, no Java needed) | open it and drag FlowTrack to Applications (first time: right-click > Open, the app is not signed) |
+| `flowtrack-v1.0.0-windows.zip`, `-linux.zip`, `-macos.zip` (needs Java 17) | unzip, then `run.bat` (Windows) or `./run.sh` |
+
+**Build the macOS app yourself** (JDK 17 includes `jpackage`):
+
+```bash
+./mvnw -DskipTests package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/app/lib
+cp target/flowtrack-*.jar target/app/flowtrack.jar
+jpackage --type dmg --name FlowTrack --app-version 1.0.0 --input target/app \
+         --main-jar flowtrack.jar --main-class com.flowtrack.app.Launcher --dest target/dist
+```
+
+If FlowTrack says its database comes from an older version, rename `~/.flowtrack/flowtrack.db` and start it again.
+
+## Docker
+
+```bash
+docker build -t flowtrack-tests:1.0.0 .         # builds the project and runs every test in a clean container
+docker run --rm flowtrack-tests:1.0.0           # the test suite again, on demand
+docker compose up -d jenkins                    # our Jenkins server, http://localhost:8080
+```
+
+The desktop window is not containerised (it needs the user's screen); containers give everyone the same
+build and test environment, and run the CI server.
 
 ## Design
 
@@ -93,11 +125,15 @@ in-memory database. Screens contain no logic: each one has a model class that is
 
 The report is in `target/site/jacoco/index.html`.
 
-## Continuous integration
+## Continuous integration and delivery
 
-Jenkins builds every pull request (`Jenkinsfile`): compile, unit tests, `verify` with the acceptance
-tests and the coverage gate. GitHub only allows a merge into `main` when Jenkins is green and a
-teammate approved the pull request.
+- **GitHub Actions** ([ci.yml](.github/workflows/ci.yml)) builds and tests every push to `main` and every
+  pull request with `./mvnw verify` (unit tests, acceptance tests, 80 % coverage gate) and keeps the
+  test and coverage reports. It runs on GitHub, so it works even when our computers are off.
+- **Jenkins** (`Jenkinsfile`, in Docker) builds every pull request merged with `main` as a second check.
+- GitHub only allows a merge into `main` when the build is green and a teammate approved the pull request.
+- **Delivery** ([release.yml](.github/workflows/release.yml)): publishing a GitHub release builds FlowTrack
+  for Linux, Windows and macOS (and a macOS app with `jpackage`) and attaches the files to the release.
 
 ## Team
 
