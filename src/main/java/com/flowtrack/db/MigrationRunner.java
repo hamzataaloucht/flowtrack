@@ -48,7 +48,7 @@ public final class MigrationRunner {
         for (Migration m : migrations) {
             String checksum = applied.get(m.version());
             if (checksum != null && !checksum.equals(m.checksum())) {
-                throw new MigrationException(m.name() + " was modified after being applied");
+                throw new MigrationException(oldDatabaseMessage(m));
             }
         }
         int count = 0;
@@ -121,6 +121,15 @@ public final class MigrationRunner {
             recordApplied(c, m, clock.instant());
             return null;
         });
+    }
+
+    // The database was made by another version of FlowTrack: say what to do instead of a technical error.
+    String oldDatabaseMessage(Migration m) {
+        String url = db.url();
+        String file = url.startsWith("jdbc:sqlite:") ? url.substring("jdbc:sqlite:".length()) : url;
+        return "This database was created by an older version of FlowTrack (" + m.name()
+                + " was modified after being applied). Rename or delete " + file
+                + " and start FlowTrack again to get a new database.";
     }
 
     private static void recordApplied(Connection c, Migration m, Instant now) throws SQLException {

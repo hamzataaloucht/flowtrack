@@ -70,7 +70,9 @@ class MigrationRunnerTest {
         runner(V1).migrate();
         Migration edited = new Migration(1, "create notes", "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);");
         MigrationException e = assertThrows(MigrationException.class, () -> runner(edited).migrate());
-        assertEquals("V001 was modified after being applied", e.getMessage());
+        assertTrue(e.getMessage().startsWith("This database was created by an older version of FlowTrack"
+                + " (V001 was modified after being applied). Rename or delete "));
+        assertTrue(e.getMessage().endsWith(" and start FlowTrack again to get a new database."));
     }
 
     @Test
@@ -105,5 +107,17 @@ class MigrationRunnerTest {
         assertEquals(64, V1.checksum().length());
         assertEquals(V1.checksum(), new Migration(1, "x", V1.script()).checksum());
         assertFalse(V1.checksum().equals(V2.checksum()));
+    }
+
+    @Test
+    void oldDatabaseFile_messageNamesTheFile() throws java.io.IOException {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("flowtrack");
+        Database file = Database.file(dir.resolve("old.db"));
+        new MigrationRunner(file, java.util.List.of(V1), java.time.Clock.systemUTC()).migrate();
+        Migration edited = new Migration(1, "create notes", "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);");
+        MigrationException e = assertThrows(MigrationException.class,
+                () -> new MigrationRunner(file, java.util.List.of(edited), java.time.Clock.systemUTC()).migrate());
+        assertTrue(e.getMessage().contains("Rename or delete " + dir.resolve("old.db")));
+        file.close();
     }
 }
