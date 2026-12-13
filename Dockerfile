@@ -9,6 +9,8 @@
 # 1. Java 17, the Maven wrapper and every dependency. Copied before the sources,
 #    so this layer is only rebuilt when pom.xml changes.
 FROM eclipse-temurin:17-jdk AS deps
+# JavaFX for Linux, as in the Jenkinsfile: the tests never open a window (fixes the build on Apple Silicon)
+ENV MAVEN_ARGS="-Djavafx.platform=linux"
 WORKDIR /app
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
