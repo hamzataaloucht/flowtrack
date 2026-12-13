@@ -1,0 +1,26 @@
+# One command for each container of the project:
+#   docker compose up -d jenkins            the Jenkins server of the team (http://localhost:8080)
+#   docker compose --profile tests run --rm tests   the whole test suite in a container
+#   docker compose logs -f jenkins
+#   docker compose down
+services:
+  jenkins:
+    image: jenkins/jenkins:lts-jdk17
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    volumes:
+      # jobs, plugins and build history survive when the container is recreated
+      - jenkins-home:/var/jenkins_home
+    restart: unless-stopped
+
+  tests:
+    build: .
+    image: flowtrack-tests:1.0.0
+    volumes:
+      - maven-cache:/root/.m2
+    profiles: ["tests"]
+
+volumes:
+  jenkins-home:
+  maven-cache:
