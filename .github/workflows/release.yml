@@ -1,0 +1,72 @@
+# Continuous delivery: when a release is published on GitHub, the application is built for
+# Linux, Windows and macOS and attached to the release. On macOS a real app is also made with jpackage.
+# For an existing release (v1.0.0): Actions > Release > Run workflow, tag v1.0.0.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach the files to
+        required: true
+        default: v1.0.0
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package for ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+          - os: macos-latest
+            platform: macos
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Build the jar and copy the libraries (JavaFX for this platform)
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp -DskipTests package
+          ./mvnw -B -ntp -q dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/app/lib
+          cp target/flowtrack-*.jar target/app/flowtrack.jar
+          printf '#!/bin/sh\ncd "$(dirname "$0")"\nexec java -cp "flowtrack.jar:lib/*" com.flowtrack.app.Launcher\n' > target/app/run.sh
+          chmod +x target/app/run.sh
+          printf '@echo off\r\ncd /d "%%~dp0"\r\njava -cp "flowtrack.jar;lib\\*" com.flowtrack.app.Launcher\r\n' > target/app/run.bat
+
+      - name: Portable zip (needs Java 17)
+        run: |
+          jar --create --no-manifest --file "flowtrack-${TAG}-${{ matrix.platform }}.zip" -C target/app .
+          gh release upload "$TAG" "flowtrack-${TAG}-${{ matrix.platform }}.zip" --clobber
+
+      - name: macOS app with jpackage (no Java needed)
+        if: matrix.platform == 'macos'
+        run: |
+          VERSION="${TAG#v}"
+          jpackage --type dmg --name FlowTrack --app-version "$VERSION" \
+            --input target/app --main-jar flowtrack.jar --main-class com.flowtrack.app.Launcher \
+            --dest target/dist
+          gh release upload "$TAG" target/dist/*.dmg --clobber
